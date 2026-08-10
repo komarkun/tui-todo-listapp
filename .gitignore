@@ -1,0 +1,26 @@
+# Build output
+/bin/
+/dist/
+*.exe
+*.out
+
+# Test and coverage output
+coverage.out
+coverage.html
+
+# Local runtime data
+*.tmp
+*.log
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+
+# OS metadata
+.DS_Store
+Thumbs.db
+OPENCODE_PROMPT.md
+
+# Graphify generated output (uncomment if project policy excludes it)
+# graphify-out/

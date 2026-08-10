@@ -1,0 +1,15 @@
+.gitignore.example
+AGENTS.md
+ARCHITECTURE.md
+DESIGN.md
+FILE_MANIFEST.txt
+IMPLEMENTATION_PLAN.md
+Makefile.example
+OPENCODE_PROMPT.md
+PRD.md
+PROJECT_STRUCTURE.md
+README.md
+TASKS.md
+design/tui-todo-listapp.drawio
+docs/keybindings.md
+docs/state-machine.md

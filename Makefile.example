@@ -1,0 +1,26 @@
+APP_NAME ?= tui-todo
+CMD_PATH ?= ./cmd/tui-todo
+BIN_DIR ?= ./bin
+
+.PHONY: run build test fmt vet check clean
+
+run:
+	go run $(CMD_PATH)
+
+build:
+	mkdir -p $(BIN_DIR)
+	go build -o $(BIN_DIR)/$(APP_NAME) $(CMD_PATH)
+
+test:
+	go test ./...
+
+fmt:
+	gofmt -w $$(find . -type f -name '*.go' -not -path './vendor/*')
+
+vet:
+	go vet ./...
+
+check: fmt test vet build
+
+clean:
+	rm -rf $(BIN_DIR)

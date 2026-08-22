@@ -49,6 +49,16 @@ func (l List) Delete(i int) (List, int, bool) {
 	return l, NormalizeSelection(len(l), i), true
 }
 
+func (l List) CountDone() int {
+	n := 0
+	for _, t := range l {
+		if t.Completed {
+			n++
+		}
+	}
+	return n
+}
+
 func NormalizeSelection(length, selected int) int {
 	if length <= 0 {
 		return -1

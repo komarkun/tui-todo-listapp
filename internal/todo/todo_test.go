@@ -24,6 +24,26 @@ func TestListOperations(t *testing.T) {
 	}
 }
 
+func TestCountDone(t *testing.T) {
+	var l List
+	if l.CountDone() != 0 {
+		t.Fatal("empty list not zero")
+	}
+	l, _, _ = l.Add("first")
+	l, _, _ = l.Add("second")
+	if l.CountDone() != 0 {
+		t.Fatal("fresh todos counted as done")
+	}
+	l, _ = l.Toggle(0)
+	if l.CountDone() != 1 {
+		t.Fatalf("want 1 done, got %d", l.CountDone())
+	}
+	l, _ = l.Toggle(1)
+	if l.CountDone() != 2 {
+		t.Fatalf("want 2 done, got %d", l.CountDone())
+	}
+}
+
 func TestNormalizeSelection(t *testing.T) {
 	cases := []struct{ length, in, want int }{{0, 0, -1}, {2, -1, 0}, {2, 9, 1}, {2, 1, 1}}
 	for _, c := range cases {

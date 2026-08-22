@@ -66,12 +66,12 @@ Use a table-like presentation when sufficient width exists:
 
 ```text
 ┌──────────────────────────────────────────────────────┐
-│ TASKS  ◆ TUI Todo                         NORMAL   │
+│ TASKS  ◆ TUI Todo  2/3 done               NORMAL   │
 ├──────────────────────────────────────────────────────┤
 │ List                                           Done? │
 │ › Update Kubernetes manifests                      ✓ │
 │   Write deployment documentation                   ○ │
-│   Review staging logs                              ○ │
+│   Review staging logs                              ✓ │
 │                                                      │
 ├──────────────────────────────────────────────────────┤
 │ ? help                                               │
@@ -83,8 +83,9 @@ Rules:
 - `Done?` uses a compact fixed-width right column so the completion symbol remains visible.
 - `List` receives the remaining width and truncates before it can hide `Done?`.
 - The selected row uses a distinct background and leading `›` marker.
-- Completion status uses symbols rather than words.
-- Completed text may be dimmed and struck through when terminal support is reliable.
+- Completion status uses symbols rather than words, and the symbol itself is colored (Green for `✓`, Sky for `○`) as an additional, non-exclusive cue.
+- A row for a completed todo is rendered in a dimmed/faint style (whole row, not just the text) once it is no longer selected, so finished items visually recede without relying on the checkmark alone.
+- The header shows a live `done/total` counter (e.g. `2/3 done`) once at least one todo exists. It is the lowest-priority header element and is the first thing dropped when width is tight — see §11.
 
 ## 6. Narrow layout
 
@@ -128,9 +129,12 @@ The application must not panic or compute negative component sizes.
 Preferred wide rendering:
 
 ```text
+                    ◇
                  Empty list
               Press a to add
 ```
+
+The `◇` accent is muted (Subtext0) and purely decorative; it is centered above the title and only appears when there is enough height for the 3-line block.
 
 Compact rendering:
 
@@ -138,7 +142,7 @@ Compact rendering:
 Empty list — press a to add
 ```
 
-The first line and action hint must remain visible wherever practical.
+The first line and action hint must remain visible wherever practical. Every line in the empty state — including blank filler lines used to vertically center it — must carry the app's base background explicitly rather than relying on an outer wrapper, so no line falls back to the terminal's default background color.
 
 ## 9. Todo rows
 
@@ -181,39 +185,54 @@ Requirements:
 
 ## 11. Header
 
-Header content priorities:
+Header content priorities, highest first:
 
 1. Application name: `◆ TUI Todo`
 2. Active mode badge: `NORMAL` or `INSERT`
 3. Optional left label `TASKS`
+4. Completion counter badge: `n/total done` (only shown once at least one todo exists)
 
-In narrow layouts, remove the optional label first. Keep application name and mode when possible.
+In narrow layouts, remove the completion counter first, then the optional `TASKS` label. Keep application name and mode when possible. If the terminal is so narrow that name and badge cannot both fit, the mode badge is dropped rather than truncating the app name mid-word.
 
 ## 12. Footer/help
 
-Normal collapsed hint:
+Normal collapsed hint (default, `?` not yet pressed):
 
 ```text
 ? help
 ```
 
-Normal expanded hint after pressing `?`:
+Normal expanded hint after pressing `?`, widest tier:
 
 ```text
-? hide  a add  ↑/k up  ↓/j down  space/enter toggle  d delete  q quit
+? hide · a add · ↑/k up · ↓/j down · space/enter toggle · d delete · q quit
 ```
 
-Normal compact expanded hint:
+Normal expanded hint, compact tier (used when the widest tier does not fit):
 
 ```text
-? hide  a add  space toggle  d del  q quit
+? hide · a add · space toggle · d del · q quit
 ```
 
-Insert hint:
+Insert hint, widest to narrowest tier:
 
 ```text
-enter save  esc cancel  ctrl+c quit
+enter save · esc cancel · ctrl+c quit
+enter save · esc cancel
+enter save
 ```
+
+Each `key description` pair is one semantic unit and is never split across a line-width boundary — when a tier does not fit the available width, the whole tier is dropped in favor of the next, shorter tier, down to the bare `? help` chip as the final fallback. This guarantees the footer never wraps to a second line and never truncates mid-phrase.
+
+Each pair is also color-coded by what kind of action it represents, so the expanded help reads as categorized at a glance rather than a flat wall of text:
+
+| Category | Tokens |
+|---|---|
+| Meta (`? hide`, `q quit`, `esc cancel`) | Overlay1 — neutral |
+| Create (`a add`) | Green — positive |
+| Navigate (`↑/k up`, `↓/j down`) | Sapphire — matches the Normal mode badge |
+| Focus/act (`space/enter toggle`, `enter save`) | Mauve — matches selection/focus accents elsewhere |
+| Destructive (`d delete`, `ctrl+c quit`) | Red |
 
 The footer is always the bottom line in usable terminal sizes. Use custom rendering rather than Bubbles `help` when it keeps the footer positioning more reliable.
 

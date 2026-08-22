@@ -178,6 +178,17 @@ Use Lip Gloss to compose:
 
 Manual row rendering is preferred over the Bubbles table if it provides simpler responsive behavior. The agent may choose the table component only after confirming it supports all design requirements without brittle workarounds.
 
+### ANSI safety rule
+
+`truncate()` (in `internal/app/text.go`) is a Unicode-width-aware truncator that knows nothing about ANSI escape sequences. Every byte of a `\x1b[38;2;r;g;bm`-style color code is itself printable ASCII to `go-runewidth`, so calling `truncate()` on a string that already contains embedded Lip Gloss styling can slice a color code in half and leave a dangling, unterminated escape sequence on screen — this was caught during the header/footer color polish and is easy to reintroduce.
+
+The rules that keep this safe:
+
+- If a piece of content must be styled *and* is at risk of overflowing available width, decide up front whether to (a) truncate the plain text first and style the whole result afterward (`truncate()` then one `Style.Render()` — safe, used for the status/error line), or (b) build several complete, whole "tiers" of pre-styled content ordered from most to least informative, measure each with `lipgloss.Width()` (which *is* ANSI-aware), and pick the first one that fits — never slice a styled string mid-way (used for the footer help tiers in `footer()`/`fitHints()`).
+- A pre-styled inner segment (its own `Style.Render()` call) is only safe to nest inside another string that gets wrapped by an outer style if it is the **last** thing in that string — Lip Gloss does not re-emit the outer style's codes after an inner reset, so anything after a nested reset silently loses the outer background/foreground. The colored `Done?` glyph in table rows relies on being the trailing segment of the row for exactly this reason.
+- `Style.Width(n)` pads content shorter than `n`, but **wraps** (not truncates) content wider than `n`, turning what looks like an overflow guard into an unexpected second line. Don't rely on `.Width()` alone to cap length; pre-size the content instead.
+- Every rendered line — including blank filler lines and the empty-state block — should carry its own background via a `Style.Render()` call rather than relying on an outer/earlier line's style to "bleed through," since each independent `Render()` call is self-terminating (opens and resets its own colors) and lines are joined, not nested.
+
 ## 10. Persistence interface
 
 Example:

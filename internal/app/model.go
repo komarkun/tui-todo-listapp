@@ -157,20 +157,40 @@ func (m Model) header(l Layout) string {
 	if l.Width >= 32 {
 		name = "TASKS  " + name
 	}
-	space := max(1, l.Width-lipgloss.Width(name)-lipgloss.Width(badge))
-	return theme.Header.Width(l.Width).Render(name + strings.Repeat(" ", space) + badge)
+	left := theme.Header.Render(" " + name)
+
+	stats := ""
+	if total := len(m.todos); total > 0 {
+		done := m.todos.CountDone()
+		text := fmt.Sprintf("%d/%d done", done, total)
+		if lipgloss.Width(left)+lipgloss.Width(text)+lipgloss.Width(badge)+6 <= l.Width {
+			stats = theme.StatsBadge.Render(text)
+		}
+	}
+
+	used := lipgloss.Width(left) + lipgloss.Width(stats) + lipgloss.Width(badge)
+	gap := theme.Header.Render(strings.Repeat(" ", max(1, l.Width-used)))
+	line := left + stats + gap + badge
+	if lipgloss.Width(line) > l.Width {
+		return theme.Header.Width(l.Width).Render(name)
+	}
+	return line
 }
 
 func (m Model) content(l Layout) string {
 	rows := []string{}
 	if len(m.todos) == 0 {
 		if l.Width < 28 || l.ContentHeight < 3 {
-			rows = append(rows, truncate("Empty list — press a to add", l.Width))
+			line := truncate("Empty list — press a to add", l.Width)
+			rows = append(rows, theme.BaseStyle.Width(l.Width).Render(line))
 		} else {
-			for range max(0, (l.ContentHeight-2)/2) {
+			for range max(0, (l.ContentHeight-3)/2) {
 				rows = append(rows, "")
 			}
-			rows = append(rows, lipgloss.PlaceHorizontal(l.Width, lipgloss.Center, "Empty list"), lipgloss.PlaceHorizontal(l.Width, lipgloss.Center, "Press a to add"))
+			icon := theme.Muted.Render(lipgloss.PlaceHorizontal(l.Width, lipgloss.Center, "◇"))
+			title := theme.EmptyTitle.Render(lipgloss.PlaceHorizontal(l.Width, lipgloss.Center, "Empty list"))
+			hint := theme.Muted.Render(lipgloss.PlaceHorizontal(l.Width, lipgloss.Center, "Press a to add"))
+			rows = append(rows, icon, title, hint)
 		}
 		return padLines(rows, l.ContentHeight, l.Width)
 	}
@@ -187,7 +207,7 @@ func (m Model) content(l Layout) string {
 
 func padLines(rows []string, height int, width int) string {
 	for len(rows) < height {
-		rows = append(rows, "")
+		rows = append(rows, theme.BaseStyle.Width(width).Render(""))
 	}
 	if len(rows) > height {
 		rows = rows[:height]
@@ -201,39 +221,106 @@ func (m Model) row(l Layout, i int) string {
 	if i == m.selected {
 		mark = "›"
 	}
-	done := "○"
+	doneGlyph := "○"
+	doneStyle := theme.Open
 	if t.Completed {
-		done = "✓"
+		doneGlyph = "✓"
+		doneStyle = theme.Done
 	}
 	if l.Kind == LayoutTable {
-		line := fmt.Sprintf("%s %-*s %*s", mark, l.TodoWidth, truncate(t.Text, l.TodoWidth), l.DoneWidth, done)
-		if i == m.selected {
+		prefix := fmt.Sprintf("%s %-*s ", mark, l.TodoWidth, truncate(t.Text, l.TodoWidth))
+		doneCol := strings.Repeat(" ", max(0, l.DoneWidth-1)) + doneStyle.Render(doneGlyph)
+		line := prefix + doneCol
+		switch {
+		case i == m.selected:
 			return theme.Selected.Width(l.Width).Render(line)
+		case t.Completed:
+			return theme.Faint.Width(l.Width).Render(line)
+		default:
+			return theme.BaseStyle.Width(l.Width).Render(line)
 		}
-		return theme.BaseStyle.Width(l.Width).Render(truncate(line, l.Width))
 	}
-	line := fmt.Sprintf("%s %s %s", mark, done, truncate(t.Text, l.TodoWidth))
-	if i == m.selected {
+	line := fmt.Sprintf("%s %s %s", mark, doneGlyph, truncate(t.Text, l.TodoWidth))
+	switch {
+	case i == m.selected:
 		return theme.Selected.Width(l.Width).Render(line)
+	case t.Completed:
+		return theme.Faint.Width(l.Width).Render(truncate(line, l.Width))
+	default:
+		return truncate(line, l.Width)
 	}
-	return truncate(line, l.Width)
+}
+
+// hintPair is one "key description" phrase in the footer help. Key and
+// description are rendered together as a single styled, contiguous string so
+// truncation and substring checks never split across an ANSI escape.
+type hintPair struct {
+	style lipgloss.Style
+	text  string
+}
+
+func joinHints(pairs []hintPair) string {
+	parts := make([]string, len(pairs))
+	for i, p := range pairs {
+		parts[i] = p.style.Render(p.text)
+	}
+	return strings.Join(parts, theme.HintSep.Render(" · "))
+}
+
+// fitHints tries each tier (widest/most-informative first) and returns the
+// first one that fits in width. Tiers are dropped whole, never sliced, so a
+// colored ANSI segment is never cut mid-escape-sequence.
+func fitHints(width int, tiers ...[]hintPair) string {
+	for _, pairs := range tiers {
+		s := joinHints(pairs)
+		if lipgloss.Width(s) <= width {
+			return s
+		}
+	}
+	return theme.HintNeutral.Render("? help")
 }
 
 func (m Model) footer(l Layout) string {
-	hint := "? help"
-	if m.showHelp {
-		hint = "? hide  a add  ↑/k up  ↓/j down  space/enter toggle  d delete  q quit"
-		if l.Width < 56 {
-			hint = "? hide  a add  space toggle  d del  q quit"
-		}
+	var hint string
+	switch {
+	case m.status != "" && l.Width > 20:
+		hint = theme.Error.Render(truncate("✕ "+m.status, l.Width))
+	case m.mode == ModeInsert:
+		hint = fitHints(l.Width,
+			[]hintPair{
+				{theme.HintFocus, "enter save"},
+				{theme.HintNeutral, "esc cancel"},
+				{theme.HintDanger, "ctrl+c quit"},
+			},
+			[]hintPair{
+				{theme.HintFocus, "enter save"},
+				{theme.HintNeutral, "esc cancel"},
+			},
+			[]hintPair{{theme.HintFocus, "enter save"}},
+		)
+	case !m.showHelp:
+		hint = theme.HintNeutral.Render("? help")
+	default:
+		hint = fitHints(l.Width,
+			[]hintPair{
+				{theme.HintNeutral, "? hide"},
+				{theme.HintPositive, "a add"},
+				{theme.HintNav, "↑/k up"},
+				{theme.HintNav, "↓/j down"},
+				{theme.HintFocus, "space/enter toggle"},
+				{theme.HintDanger, "d delete"},
+				{theme.HintNeutral, "q quit"},
+			},
+			[]hintPair{
+				{theme.HintNeutral, "? hide"},
+				{theme.HintPositive, "a add"},
+				{theme.HintFocus, "space toggle"},
+				{theme.HintDanger, "d del"},
+				{theme.HintNeutral, "q quit"},
+			},
+		)
 	}
-	if m.mode == ModeInsert {
-		hint = "enter save  esc cancel  ctrl+c quit"
-	}
-	if m.status != "" && l.Width > 20 {
-		hint = theme.Error.Render(truncate(m.status, l.Width))
-	}
-	return theme.Panel.Width(l.Width).Render(truncate(hint, l.Width))
+	return theme.Panel.Width(l.Width).Render(hint)
 }
 
 func (m *Model) keepVisible() {

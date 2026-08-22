@@ -7,7 +7,7 @@
 - [x] Inspect `design/tui-todo-listapp.drawio`
 - [x] Use Graphify when available
 - [x] Verify Charm APIs using Context7 or official docs
-- [ ] Create a feature branch (blocked: no `.git` repository present)
+- [x] Create a feature branch (`feat/stunning-ui-catppuccin-polish`)
 
 ## Foundation
 
@@ -102,5 +102,18 @@
 - [x] Validate 2×2 tmux split
 - [x] Check `git diff` for unrelated changes
 - [x] Update documentation
-- [ ] Commit professionally (blocked: no `.git` repository present)
+- [x] Commit professionally
 - [x] Leave branch unpushed for the user
+
+## Visual polish (post-MVP)
+
+- [x] Add live `n/total done` counter badge to the header
+- [x] Color the completion glyph (Green `✓` / Sky `○`) in table layout
+- [x] Dim (faint) completed, unselected rows in both table and compact layouts
+- [x] Add a muted `◇` accent above the wide empty-state message
+- [x] Fix empty-state and blank filler rows falling back to the terminal's default background instead of the app's Crust background
+- [x] Recolor the `?` expanded help into semantic categories (meta / create / navigate / focus / destructive) with width-based whole-segment tiers instead of character truncation, so colored footer text can never be cut mid-escape-sequence
+- [x] Add `CountDone()` to `todo.List` with tests
+- [x] Restyle the Makefile with Catppuccin-colored, informative output and a `help` target
+- [x] Rewrite `README.md` for a public audience; update `DESIGN.md` to document the above
+- [x] Verify rendering with forced true-color output (no malformed ANSI sequences) and manually in tmux at vertical/horizontal/2×2 split dimensions

@@ -78,6 +78,7 @@ typically `~/.config/tui-todo-listapp/todos.json` on Linux. Writes go to a temp 
 ## Development
 
 ```sh
+make         # interactive target picker (needs fzf; falls back to `make help`)
 make help    # list all targets
 make check   # fmt + test + vet + build, in that order
 ```

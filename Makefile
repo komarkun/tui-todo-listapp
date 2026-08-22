@@ -29,8 +29,8 @@ BAR   := $(shell printf "%*s" $$(( $(WIDTH) - 2 )) "" | sed 's/ /─/g')
 # the TUI's own footer — drop decoration whole, never slice it.
 BOXMIN := 44
 
-.PHONY: run build test fmt vet check clean help
-.DEFAULT_GOAL := help
+.PHONY: run build test fmt vet check clean help menu
+.DEFAULT_GOAL := menu
 
 # $(call divider,LABEL,COLORVAR) prints a left-anchored section header whose
 # trailing rule is sized to the current pane width:
@@ -88,7 +88,34 @@ help:
 	@printf "  $(MAUVE)┃$(RESET) $(BLUE)%-8s$(RESET) %s\n" "check" "fmt → test → vet → build, in order"
 	@printf "  $(MAUVE)┃$(RESET) $(BLUE)%-8s$(RESET) %s\n" "clean" "Remove build output"
 	@printf "\n  $(OVER)%s$(RESET)\n" "$(BAR)"
-	@printf "  $(SUB)Default: 'make' with no target runs the help command.$(RESET)\n"
+	@printf "  $(SUB)Default: 'make' with no target opens the interactive menu (needs fzf).$(RESET)\n"
+
+# `make` with no target: an arrow-key, Catppuccin-styled fzf picker over the
+# targets below. Falls back to the plain `help` listing if fzf isn't
+# installed — never a hard failure just because an optional tool is missing.
+menu:
+	@if command -v fzf >/dev/null 2>&1; then \
+		choice=$$(printf '%-8s %s\n' \
+			"run"   "Run the app from source" \
+			"build" "Build the binary into ./bin" \
+			"test"  "Run the test suite" \
+			"fmt"   "Format all Go source" \
+			"vet"   "Run go vet" \
+			"check" "fmt → test → vet → build, in order" \
+			"clean" "Remove build output" \
+			| fzf --height=~50% --layout=reverse --border=rounded \
+				--prompt='◆ make ❯ ' --pointer='›' \
+				--color='bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8' \
+				--color='fg:#cdd6f4,header:#f38ba8,info:#cba6f7,pointer:#cba6f7' \
+				--color='marker:#a6e3a1,fg+:#cdd6f4,prompt:#f9e2af,hl+:#f38ba8' \
+				--color='border:#585b70'); \
+		[ -z "$$choice" ] && exit 0; \
+		target=$$(printf '%s\n' "$$choice" | awk '{print $$1}'); \
+		$(MAKE) --no-print-directory $$target; \
+	else \
+		printf "$(SUB)fzf not found — install it for an interactive menu: https://github.com/junegunn/fzf$(RESET)\n\n"; \
+		$(MAKE) --no-print-directory help; \
+	fi
 
 run:
 	$(call divider,launching $(APP),TEAL)

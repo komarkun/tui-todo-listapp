@@ -15,23 +15,66 @@ OVER   := \033[38;2;88;91;112m
 BOLD   := \033[1m
 RESET  := \033[0m
 
-BAR  := ────────────────────────────────────────────────────────
-TAIL := ──────────────────────────────────────────────
+# Terminal width, read once per `make` invocation (so it reflects the actual
+# tmux pane it's running in — vertical split, horizontal split, 4-pane grid,
+# whatever), capped so a huge monitor doesn't get a comically wide box.
+COLS  := $(shell tput cols 2>/dev/null || echo 80)
+WIDTH := $(shell c=$(COLS); [ "$$c" -gt 78 ] && c=78; echo $$c)
+BAR   := $(shell printf "%*s" $$(( $(WIDTH) - 2 )) "" | sed 's/ /─/g')
+
+# Below this width a bordered box would itself overflow the pane and wrap,
+# which looks worse than no box — so boxed elements fall back to a plain
+# line instead of a broken one. See ARCHITECTURE.md §9 for why content is
+# never truncated to force it into a border: same rule applies here as in
+# the TUI's own footer — drop decoration whole, never slice it.
+BOXMIN := 44
 
 .PHONY: run build test fmt vet check clean help
-.DEFAULT_GOAL := run
+.DEFAULT_GOAL := help
 
-# $(call divider,LABEL,COLORVAR) prints a left-anchored section header:
+# $(call divider,LABEL,COLORVAR) prints a left-anchored section header whose
+# trailing rule is sized to the current pane width:
 #   ─╸ LABEL ─────────────────────────────────────
+# Below BOXMIN it drops the rule entirely rather than wrapping.
 define divider
-	@printf "$(OVER)─╸$(RESET) $($(2))$(BOLD)%s$(RESET) $(OVER)$(TAIL)$(RESET)\n" "$(1)"
+	@label="$(1)"; \
+	if [ $(WIDTH) -lt $(BOXMIN) ]; then \
+		printf "$($(2))$(BOLD)%s$(RESET)\n" "$$label"; \
+	else \
+		lw=$$(printf '%s' "$$label" | wc -m); \
+		tw=$$(( $(WIDTH) - 4 - lw )); [ $$tw -lt 2 ] && tw=2; \
+		tail=$$(printf "%*s" $$tw "" | sed 's/ /─/g'); \
+		printf "$(OVER)─╸$(RESET) $($(2))$(BOLD)%s$(RESET) $(OVER)%s$(RESET)\n" "$$label" "$$tail"; \
+	fi
 endef
 
-# $(call banner,RIGHT-LABEL) prints the boxed app banner.
+# $(call banner,RIGHT-LABEL) prints the boxed app banner, padded to fit
+# RIGHT-LABEL of any length, or a plain line below BOXMIN.
 define banner
-	@printf "$(MAUVE)╭$(BAR)╮$(RESET)\n"
-	@printf "$(MAUVE)│$(RESET)  $(BOLD)$(ROSE)◆ TUI Todo$(RESET)%*s$(SUB)%s$(RESET)  $(MAUVE)│$(RESET)\n" 34 "" "$(1)"
-	@printf "$(MAUVE)╰$(BAR)╯$(RESET)\n"
+	@if [ $(WIDTH) -lt $(BOXMIN) ]; then \
+		printf "$(BOLD)$(ROSE)◆ TUI Todo$(RESET) $(SUB)%s$(RESET)\n" "$(1)"; \
+	else \
+		left="  ◆ TUI Todo"; right="$(1)"; \
+		lw=$$(printf '%s' "$$left" | wc -m); rw=$$(printf '%s' "$$right" | wc -m); \
+		gap=$$(( $(WIDTH) - 4 - lw - rw )); [ $$gap -lt 1 ] && gap=1; \
+		printf "$(MAUVE)╭$(BAR)╮$(RESET)\n"; \
+		printf "$(MAUVE)│$(RESET)$(BOLD)$(ROSE)%s$(RESET)%*s$(SUB)%s$(RESET)  $(MAUVE)│$(RESET)\n" "$$left" $$gap "" "$$right"; \
+		printf "$(MAUVE)╰$(BAR)╯$(RESET)\n"; \
+	fi
+endef
+
+# $(call successbox,MESSAGE) prints a boxed, celebratory result line, padded
+# to fit MESSAGE of any length, or a plain line below BOXMIN.
+define successbox
+	@if [ $(WIDTH) -lt $(BOXMIN) ]; then \
+		printf "$(GREEN)$(BOLD)✓ %s$(RESET)\n" "$(1)"; \
+	else \
+		msg="  ✓ $(1)"; mw=$$(printf '%s' "$$msg" | wc -m); \
+		gap=$$(( $(WIDTH) - 2 - mw )); [ $$gap -lt 0 ] && gap=0; \
+		printf "$(GREEN)╭$(BAR)╮$(RESET)\n"; \
+		printf "$(GREEN)│$(RESET)$(BOLD)%s$(RESET)%*s$(GREEN)│$(RESET)\n" "$$msg" $$gap ""; \
+		printf "$(GREEN)╰$(BAR)╯$(RESET)\n"; \
+	fi
 endef
 
 help:
@@ -45,7 +88,7 @@ help:
 	@printf "  $(MAUVE)┃$(RESET) $(BLUE)%-8s$(RESET) %s\n" "check" "fmt → test → vet → build, in order"
 	@printf "  $(MAUVE)┃$(RESET) $(BLUE)%-8s$(RESET) %s\n" "clean" "Remove build output"
 	@printf "\n  $(OVER)%s$(RESET)\n" "$(BAR)"
-	@printf "  $(SUB)Default: 'make' with no target runs the app.$(RESET)\n"
+	@printf "  $(SUB)Default: 'make' with no target runs the help command.$(RESET)\n"
 
 run:
 	$(call divider,launching $(APP),TEAL)
@@ -73,9 +116,7 @@ vet:
 
 check: fmt test vet build
 	@printf "\n"
-	@printf "$(GREEN)╭$(BAR)╮$(RESET)\n"
-	@printf "$(GREEN)│$(RESET)  $(BOLD)✓ all checks passed$(RESET)%*s$(GREEN)│$(RESET)\n" 35 ""
-	@printf "$(GREEN)╰$(BAR)╯$(RESET)\n"
+	$(call successbox,all checks passed)
 
 clean:
 	$(call divider,removing bin/,RED)

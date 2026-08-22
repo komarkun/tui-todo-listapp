@@ -1,5 +1,7 @@
 # ◆ TUI Todo
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A fast, keyboard-first todo manager for the terminal — built with [Go](https://go.dev), [Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles), and [Lip Gloss](https://github.com/charmbracelet/lipgloss), styled entirely in [Catppuccin Mocha](https://github.com/catppuccin/catppuccin).
 
 No mouse, no accounts, no cloud — just `j`/`k`, `a`, `Enter`, and `d`. Todos persist locally as JSON and reload automatically. The interface reflows live for full-screen terminals and tmux splits (vertical, horizontal, 2×2) instead of assuming a fixed size.
@@ -128,3 +130,7 @@ Issues and pull requests are welcome. Before opening a PR:
 3. If you change behavior, update the relevant doc (`DESIGN.md`, `docs/keybindings.md`, `docs/state-machine.md`) in the same PR.
 
 If you're using an AI coding agent, it should read [`AGENTS.md`](AGENTS.md) first — it's the authoritative process doc for this repo.
+
+## License
+
+[MIT](LICENSE) © 2026 komarkun
